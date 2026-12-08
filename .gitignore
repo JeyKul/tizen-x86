@@ -1,0 +1,30 @@
+# downloads, images, extracted packages
+dl/
+img/
+kernel/boot/
+kernel/custom/
+kernel/x/
+kernel/*.rpm
+kernel/usr/
+mesa/
+pkgs/
+pr/
+sd/
+tmp/
+mnt/
+sdk/
+src/
+hwlog/
+# build outputs / sysroot
+build/sysroot/
+build/clc/mesa-src/
+build/clc/out/
+*.so
+hwdbg/mesa/
+hwdbg/*.tgz
+hwdbg/hal-system_info_db
+# VM disks and logs
+run/*.qcow2
+run/*.img
+run/*.log
+run/ft_*

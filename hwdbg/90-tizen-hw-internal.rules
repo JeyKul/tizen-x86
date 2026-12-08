@@ -1,0 +1,4 @@
+# Our own disk is not an SD card: keep storaged from mounting it and
+# relabeling everything (chmod 660, SMACK64 "*", gid priv_externalstorage).
+SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="emulator-*|TIZENBOOT", ENV{TIZEN_STORAGE_INTERNAL}="1"
+SUBSYSTEM=="block", ENV{ID_PART_ENTRY_NAME}=="TIZENBOOT|rootfs|sysdata|swap", ENV{TIZEN_STORAGE_INTERNAL}="1"

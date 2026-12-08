@@ -1,0 +1,11 @@
+[Unit]
+Description=HW debug log dump
+DefaultDependencies=no
+After=local-fs.target systemd-journald.service
+
+[Service]
+Type=simple
+ExecStart=/bin/sh -c 'mkdir -p /opt/hwdbg; while true; do systemctl list-jobs > /opt/hwdbg/jobs.txt 2>&1; systemctl --failed --no-pager > /opt/hwdbg/failed.txt 2>&1; journalctl -b --no-pager > /opt/hwdbg/boot.log 2>&1; ps -ef > /opt/hwdbg/ps.txt 2>&1; ls -l /dev/dri /dev/input > /opt/hwdbg/dev.txt 2>&1; sync; sleep 15 || exit 1; done'
+
+[Install]
+WantedBy=sysinit.target

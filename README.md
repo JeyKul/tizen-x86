@@ -1,0 +1,206 @@
+# Tizen on a real x86 PC
+
+Running **Tizen Unified (Tizen 11, headed/Wayland)** on a normal x86_64 laptop,
+without the Tizen SDK emulator. First in plain QEMU, then on real hardware
+(HP ProBook 450 G4, Core i7-7500U, HD 620, Intel 7265 Wi-Fi).
+
+Starting point is the official `tizen-headed-emulator64-wayland` image from
+download.tizen.org. It is built for the SDK's QEMU fork ("maru"), but turns out to
+boot on stock QEMU and, after fixing a handful of emulator-only assumptions, on
+bare metal with GPU acceleration, Wi-Fi and sound.
+
+## Status
+
+| | QEMU (stock) | ProBook 450 G4 |
+|---|---|---|
+| Boot to UI (TV-style home) | ✅ | ✅ |
+| GPU acceleration | ✅ virgl | ✅ iris (rebuilt Mesa) |
+| Wi-Fi | – | ✅ iwlwifi 7265, WPA3 |
+| Ethernet | ✅ virtio | ✅ r8169, USB r8152/ax88179/cdc |
+| Sound | – | ✅ pipewire, HDA (Conexant) |
+| Keyboard / touchpad clicks | ✅ | ✅ |
+| Mouse cursor visible | ? | 🚧 cursor theme added, drawing under investigation |
+| Remote shell (`sdb`) | ✅ | ✅ over Wi-Fi |
+| Model / CPU name / resolution | – | ✅ shown correctly |
+| YouTube (web app) | – | 🚧 planned |
+
+## Quick start: QEMU
+
+```sh
+./fetch.sh          # downloads image + emulator kernel into dl/, img/, kernel/
+cd run              # create overlays + swap disk once:
+qemu-img create -f qcow2 -F raw -b ../img/emulator-rootfs.img  rootfs.qcow2
+qemu-img create -f qcow2 -F raw -b ../img/emulator-sysdata.img sysdata.qcow2
+truncate -s 1G swap.img && mkswap -L emulator-swap swap.img
+./boot.sh           # GTK window with virgl
+```
+
+Required for QEMU (all in `run/boot.sh`):
+
+- `ibt=off` on the kernel command line. The stock kernel hits a CET/IBT `BUG` in
+  `exc_control_protection` with `-cpu host` on CPUs that support IBT.
+- A swap disk labeled `emulator-swap`, otherwise systemd waits 90 s for it.
+- **Don't pass `root=`**. The built-in initramfs finds `emulator-rootfs`,
+  `emulator-sysdata` (→ `/opt`) and `emulator-user` by label. With `root=` it skips `/opt`.
+- `virtio-gpu-gl-pci` + `-display gtk,gl=on`, and `-vga none` (otherwise the GTK
+  window shows the empty VGA head). Without virgl every DALi app segfaults in
+  Mesa's software path (see bug 4).
+
+## Real hardware
+
+```sh
+sudo ./flash-hdd.sh /dev/sdX   # GPT: ESP (systemd-boot) + rootfs 32G + sysdata 16G + swap 8G
+```
+
+`flash-hdd.sh` refuses to run unless the target is the specific disk model it
+was written for. **Edit the safety check before using it on your disk.** It calls
+`apply-fixes.sh`, which patches the unmounted rootfs with `debugfs` (no root
+mount needed, works with a user ACL on the block device):
+
+```sh
+sudo setfacl -m u:$USER:rw /dev/sdX /dev/sdX[1-4]
+./apply-fixes.sh /dev/sdX2
+```
+
+The custom kernel goes to the ESP with mtools:
+
+```sh
+./build-kernel.sh
+mcopy -o -i /dev/sdX1 kernel/custom/bzImage ::/tizen/bzImage-custom
+```
+
+Boot command line: `console=tty0 ibt=off rw`.
+
+## What was broken, and why
+
+Each of these is an emulator-only assumption in the image. Root causes come from
+journals, crash dumps (`/opt/usr/share/crash/dump/*.zip` contain backtraces) and
+the source RPMs in `repos/emulator/source` (debuginfo in `repos/emulator/debug`).
+
+### 1. Boot hangs 5 minutes at "Platform Extension Migration"
+`platform-extension-run-with-timeout.sh` creates its lock file with `mktemp` in
+`/tmp`. On real hardware `tmp.mount` lands a moment later and hides the file, so
+the timer can't be cancelled, and a stray `sleep 300` keeps the log pipe (and
+the unit) alive.
+**Fix:** drop-in `After=tmp.mount` for `platform-extension-migration.service`.
+
+### 2. storaged destroys the rootfs (exec "Permission denied", then init panic)
+storaged's block module treats any `/dev/sd*` partition as an SD card, mounts it
+and "fixes" permissions recursively: mode 0660, Smack label `*`, group
+`priv_externalstorage`, applied **to the running rootfs**. In QEMU the disks are
+`vd*` and are ignored.
+**Fix:** udev rule setting `TIZEN_STORAGE_INTERNAL=1` (the module checks for the
+value `1`) on our partitions.
+
+### 3. Enlightenment aborts with "double free" (black screen)
+`hal-backend-tdm-drm` 2.2.5 builds one output per DRM connector and never resets
+`crtc_id` between connectors. i915 on Kaby Lake has 5 connectors but 3 CRTCs, so
+the extra outputs get a nonexistent pipe without a primary plane, init fails,
+and the error path frees `mode_res`/`plane_res` twice.
+**Fix:** `hwfix/tdm-hwfix.c`, an `LD_PRELOAD` shim for the display manager that
+wraps `drmModeGetResources` to report only connected connectors.
+
+### 4. Every DALi app segfaults (`drisw_init_screen`)
+Tizen's x86 Mesa is built with only `i915` (Gen2/3), `softpipe` and `virgl`.
+There is no driver for any modern Intel GPU, so EGL falls back to software, and
+that path crashes in Tizen's EGL platform code.
+**Fix:** rebuild Tizen's Mesa 24.3.4 (with all Tizen patches) adding
+`iris,crocus` (see "Building Mesa" below).
+
+### 5. No Wi-Fi
+- The kernel has no Wi-Fi drivers → custom kernel with `iwlwifi`/`iwlmvm` and
+  firmware built in (`CONFIG_EXTRA_FIRMWARE`).
+- HAL `model-config.xml` sets `tizen.org/feature/network.wifi=false`.
+- HAL `model_name` is `Emulator`. HAL string keys override the platform layer,
+  and net-config checks for exactly that string and switches to a fake-Wi-Fi
+  emulation mode.
+- net-config loads drivers through the Wi-Fi HAL, and the image has no backend.
+  `hwfix/halwifi/hal-backend-wifi.c` is a minimal backend (driver and firmware are
+  already in the kernel, so start/stop just return success).
+
+### 6. Settings → Volume hangs
+`pipewire` fails to start because the emulator audio HAL
+(`libhal-backend-audio.so`) calls `pow()` without linking libm.
+**Fix:** `Environment=LD_PRELOAD=libm.so.6` drop-in. Also the Conexant codec
+boots with Master at 0 %; a stored `asound.state` fixes that (udev already runs
+`alsactl restore`).
+
+### 7. CPU shows as "Emulator", resolution 1280×720
+Same HAL `model-config.xml`: `platform.processor`, `model_name`, `manufacturer`,
+`screen.width/height`. Updated in the XML and in `/hal/etc/system_info_db`
+(`system_info_init_db ... -o /hal/etc/system_info_db`).
+
+### 8. No mouse cursor (in progress)
+`/usr/share/icons/default` contains no cursors at all. Enlightenment's own
+cursor manager (`use_cursor_shape` in `e.json`) loads an Xcursor theme from there.
+With an Xcursor theme installed it reports the cursor as set, but it is not
+visible yet.
+
+## Building Mesa with iris
+
+Tizen's build dependencies are installed from Tizen's own RPM repos into a
+sysroot using Fedora's `dnf --installroot` in podman, then Mesa is built inside
+that sysroot with `podman run --rootfs`:
+
+```sh
+cd build
+podman run --rm -v $PWD/mkroot.sh:/mkroot.sh:ro -v $PWD/sysroot:/sysroot:Z \
+    registry.fedoraproject.org/fedora:43 /mkroot.sh
+```
+
+Mesa 24.3 needs `intel_clc` for iris's internal shaders. That needs LLVM, clang,
+libclc and SPIRV-LLVM-Translator, which Tizen doesn't ship. `build/clc/` builds
+it from upstream 24.3.4 in a Fedora 41 container (LLVM 19, libclc embedded) and
+bundles it with its libraries and loader into the sysroot at `/opt/clc`, with
+clang's OpenCL headers at `/opt/clc/lib/clang/19/include`. Then
+`build/build-mesa.sh` runs meson with Tizen's spec flags plus
+`-Dgallium-drivers=i915,softpipe,virgl,iris,crocus -Dintel-clc=system`.
+The resulting libs replace the stock ones under `/hal/lib64`.
+
+## Remote access
+
+The image runs `sdbd` (TCP 26101). The `sdb` client comes from the SDK package
+repo (`sdb_*_ubuntu-64.zip`), no full SDK install needed:
+
+```sh
+sdb connect <ip>:26101
+sdb -s <ip>:26101 root on
+sdb -s <ip>:26101 shell
+```
+
+Without IPv4 a link-local IPv6 relay works:
+`socat TCP4-LISTEN:26111,bind=127.0.0.1,fork 'TCP6:[fe80::…%iface]:26101'`
+(sdb then lists it as `emulator-26111`).
+
+## Pitfalls
+
+- `debugfs` ignores the ext4 journal. After a hard power-off the next mount
+  replays the journal over anything written with `debugfs` in between. Always
+  `e2fsck -fy` first (`apply-fixes.sh` does).
+- In one `debugfs` session, `rm` followed by `write` can cross-link blocks.
+  Remove, run `e2fsck`, then write.
+- `CONFIG_EXTRA_FIRMWARE` is needed because the drivers are built in and probe
+  before the rootfs is mounted.
+
+## Repo layout
+
+| Path | What |
+|---|---|
+| `fetch.sh` | download image + kernel |
+| `run/boot.sh` | QEMU launcher; `run/hwtest.sh` boots a real disk via AHCI in snapshot mode |
+| `flash-hdd.sh`, `apply-fixes.sh` | write disk, apply all fixes |
+| `hwdbg/` | files installed by `apply-fixes.sh` (drop-ins, udev rule, configs) |
+| `hwfix/` | sources: DRM connector shim, Wi-Fi HAL backend |
+| `build-kernel.sh`, `kernel/tizen-pc.config` | PC kernel |
+| `build/` | Tizen sysroot + Mesa/intel_clc build scripts |
+
+Not in git (downloaded or built): images, SDK, kernel/Mesa sources and binaries,
+firmware, sysroot, logs.
+
+## Credits / licenses
+
+Tizen is © Samsung and contributors; images, packages and SDK tools are
+downloaded from download.tizen.org under their respective licenses. Mesa (MIT),
+Linux (GPL-2.0), linux-firmware (various, redistributable), Adwaita cursors
+(CC-BY-SA). The scripts and small sources in this repo are written for this
+project.

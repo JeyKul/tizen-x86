@@ -1,0 +1,4 @@
+#!/bin/sh
+# sdb to the Tizen PC. Override with TIZEN_DEV=<ip>:26101 and SDB=/path/to/sdb.
+SDB=${SDB:-$(dirname "$0")/../sdk/x/data/tools/sdb}
+exec "$SDB" -s "${TIZEN_DEV:-192.168.0.144:26101}" "$@"
