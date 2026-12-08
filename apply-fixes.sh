@@ -81,4 +81,7 @@ if [ -f enlightenment ] && missing /usr/bin/.tzx86-e20; then
 	e2fsck -fy "$P" >/dev/null 2>&1 || [ $? -le 1 ]
 	{ put /usr/bin enlightenment enlightenment 550; printf 'write /dev/null /usr/bin/.tzx86-e20\n'; } | dbg
 fi
+# Bluetooth HAL backend (bluetooth-frwk needs one; btusb comes with the mainline kernel)
+missing /hal/lib64/libhal-backend-bluetooth.so &&
+	put /hal/lib64 libhal-backend-bluetooth.so libhal-backend-bluetooth.so 755 | dbg
 e2fsck -fn "$P" | tail -1

@@ -30,7 +30,7 @@
 		<key name="tizen.org/feature/network.asp" type="bool">false</key>
 		<key name="tizen.org/feature/network.ethernet" type="bool">true</key>
 		<key name="tizen.org/feature/network.internet" type="bool">false</key>
-		<key name="tizen.org/feature/network.bluetooth" type="bool">false</key>
+		<key name="tizen.org/feature/network.bluetooth" type="bool">true</key>
 		<key name="tizen.org/feature/network.bluetooth.audio.call" type="bool">false</key>
 		<key name="tizen.org/feature/network.bluetooth.audio.media" type="bool">false</key>
 		<key name="tizen.org/feature/network.bluetooth.audio.controller" type="bool">false</key>

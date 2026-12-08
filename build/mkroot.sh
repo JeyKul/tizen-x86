@@ -11,4 +11,4 @@ dnf -y --installroot=/sysroot --releasever=/ --nogpgcheck --setopt=install_weak_
   bison flex pkg-config 'pkgconfig(expat)' 'pkgconfig(libdrm)' 'pkgconfig(libudev)' 'pkgconfig(wayland-client)' \
   'pkgconfig(wayland-server)' 'pkgconfig(wayland-protocols)' 'pkgconfig(tpl-egl)' 'pkgconfig(libtbm)' 'pkgconfig(libtdm)' \
   'pkgconfig(zlib)' 'pkgconfig(dlog)' 'pkgconfig(libsystemd)' 'pkgconfig(ttrace)' 'pkgconfig(libdrm_intel)' \
-  wayland-devel hal-api-wifi-devel hal-api-common-devel findutils sed grep gawk tar gzip patch 2>&1 | tail -25
+  wayland-devel hal-api-bluetooth-devel hal-api-wifi-devel hal-api-common-devel findutils sed grep gawk tar gzip patch 2>&1 | tail -25

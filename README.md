@@ -21,6 +21,8 @@ bare metal with GPU acceleration, Wi-Fi and sound.
 | Keyboard / touchpad clicks | ✅ | ✅ |
 | Mouse cursor visible | ? | ✅ patched Enlightenment + cursor theme |
 | Remote shell (`sdb`) | ✅ | ✅ over Wi-Fi |
+| Bluetooth | – | 🚧 btusb + Intel fw OK, Tizen stack via HAL backend |
+| Mainline kernel (7.3.5, Arch config) | ✅ | ✅ modules + linux-firmware |
 | Model / CPU name / resolution | – | ✅ shown correctly |
 | YouTube (web app) | – | ✅ YouTube TV interface (leanback) |
 
@@ -157,6 +159,32 @@ Same HAL `model-config.xml`: `platform.processor`, `model_name`, `manufacturer`,
   via `podman run --rootfs build/sysroot`; strip the result to `hwdbg/enlightenment`.
 
 Note: restarting `display-manager` makes Tizen reboot the whole system.
+
+## Mainline kernel
+
+Besides the Tizen emulator kernel (6.18) there is a mainline build: Linux 7.3.5
+with **Arch Linux's config** (every common driver as a module) plus
+`kernel/mainline-tizen.fragment`:
+
+- `CONFIG_SECURITY_SMACK` in the LSM list (Tizen's MAC),
+- Tizen's `drivers/tizen/logger.c` (`/dev/log_*` for dlog), copied from the emulator kernel,
+- the emulator kernel's built-in busybox initramfs (finds rootfs/sysdata by label),
+- storage needed for the rootfs built in (NVMe, AHCI, SCSI disk, ext4, xhci, usb-storage).
+
+```sh
+./build-mainline.sh /some/big/disk        # ~25 GB, ~10 min on 24 threads
+tools/install-mainline.sh /some/big/disk/linux-7.3.5   # modules + linux-firmware + ESP entry, over sdb
+```
+
+Modules and firmware are installed on the running system and **must carry the
+Smack label `_`**. Files unpacked from an `sdb shell` get `User::Shell`, and then
+`modprobe` (running as `_`) can't read them and no drivers load. The script
+relabels with `chsmack -r -a _`. Arch's default hostname is overridden with
+`systemd.hostname=localhost`.
+
+Bluetooth: `btusb`/`btintel` load with the mainline kernel; Tizen's
+bluetooth-frwk needs a Bluetooth HAL backend (`hwfix/halbt`, starts
+`bluez-start.service`) and `network.bluetooth=true` in the HAL model config.
 
 ## Building Mesa with iris
 
