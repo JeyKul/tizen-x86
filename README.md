@@ -196,6 +196,27 @@ Bluetooth: `btusb`/`btintel` load with the mainline kernel. On the Tizen side:
   once per scan (again only when its name first becomes known). It is loaded
   through `/etc/ld.so.preload` because launchpad starts the homescreen.
 
+## Guest apps: Firefox from an Arch userspace (work in progress)
+
+`guest/` runs desktop Linux apps on Tizen's compositor: an Arch rootfs in
+`/opt/arch` (`guest/mkarch.sh`, built with `pacman --root` in a container),
+started by `guest/arch-run.sh` via `chroot` + `setpriv` as user `owner`
+(groups audio/video/display) on Tizen's Wayland socket.
+
+Findings so far:
+- Firefox's built-in Wayland proxy fails against Enlightenment: `MOZ_DISABLE_WAYLAND_PROXY=1`.
+- Enlightenment passes the keymap as a `System::Run` memfd; Smack only lets
+  `User*` labels receive it (`smack_file_receive`), so the launcher switches
+  to the `User` label before exec.
+- Firefox runs in kiosk mode and plays YouTube (keyboard works).
+- VA-API works in the guest (iHD), but Mesa falls back to llvmpipe on Tizen's
+  Wayland: libds implements `zwp_linux_dmabuf_v1` only up to v3 (no default
+  feedback / main device) and there is no `wl_drm`, so Firefox disables
+  hardware decoding. `guest/user.js` disables AV1 (no HW decoder on Kaby Lake).
+- Pointer input does not reach Firefox yet.
+- `sdb push` occasionally corrupts large files although it reports success:
+  push in chunks and compare checksums.
+
 ## Building Mesa with iris
 
 Tizen's build dependencies are installed from Tizen's own RPM repos into a
