@@ -91,4 +91,9 @@ missing /usr/lib/systemd/system/bluetooth-frwk.service && {
 	put /usr/share/dbus-1/system-services org.projectx.bt.service org.projectx.bt.service 644
 	printf 'symlink /etc/systemd/system/multi-user.target.wants/bluetooth-frwk.service /usr/lib/systemd/system/bluetooth-frwk.service\n'
 } | dbg
+# Bluetooth scan dedup for the Flutter homescreen/settings (hwfix/btdedup), loaded via ld.so.preload
+missing /usr/lib64/libbt-discovery-dedup.so && {
+	put /usr/lib64 libbt-discovery-dedup.so libbt-discovery-dedup.so 755
+	put /etc ld.so.preload ld.so.preload 644
+} | dbg
 e2fsck -fn "$P" | tail -1

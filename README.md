@@ -188,7 +188,13 @@ Bluetooth: `btusb`/`btintel` load with the mainline kernel. On the Tizen side:
   bt-core starts/stops `bluez-start.service` itself and runs unprivileged;
 - `bluetooth-frwk.service` + `org.projectx.bt.service` (D-Bus activation of
   `bt-service`). They come from the `bluetooth-frwk-profile_common` subpackage,
-  which the emulator image doesn't include, so Settings could not switch BT on.
+  which the emulator image doesn't include, so Settings could not switch BT on;
+- the settings UI (part of the Flutter homescreen) appends every DeviceFound
+  event, and bt-service sends one per BlueZ property change (RSSI), so a phone
+  showed up hundreds of times. `hwfix/btdedup` wraps
+  `bt_adapter_set_device_discovery_state_changed_cb` and reports each address
+  once per scan (again only when its name first becomes known). It is loaded
+  through `/etc/ld.so.preload` because launchpad starts the homescreen.
 
 ## Building Mesa with iris
 
