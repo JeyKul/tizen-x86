@@ -55,4 +55,10 @@ missing $S/pipewire.service.d/libm.conf &&
 # ALSA mixer state: Master is 0% by default on the Conexant codec (udev runs alsactl restore)
 missing /var/lib/alsa/asound.state &&
 	put /var/lib/alsa asound.state asound.state 644 | dbg
+# audio.conf: the speaker sink never starts the PCM in IRQ mode on real HDA; use timer + buffering
+if missing /hal/etc/multimedia/.hw-audio; then
+	printf 'rm /hal/etc/multimedia/audio.conf\n' | dbg 2>/dev/null || true
+	e2fsck -fy "$P" >/dev/null 2>&1 || [ $? -le 1 ]
+	{ put /hal/etc/multimedia audio.conf hal-audio.conf 644; printf 'write /dev/null /hal/etc/multimedia/.hw-audio\n'; } | dbg
+fi
 e2fsck -fn "$P" | tail -1

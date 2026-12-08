@@ -17,7 +17,7 @@ bare metal with GPU acceleration, Wi-Fi and sound.
 | GPU acceleration | ✅ virgl | ✅ iris (rebuilt Mesa) |
 | Wi-Fi | – | ✅ iwlwifi 7265, WPA3 |
 | Ethernet | ✅ virtio | ✅ r8169, USB r8152/ax88179/cdc |
-| Sound | – | ✅ pipewire, HDA (Conexant) |
+| Sound | – | ✅ pipewire, HDA (Conexant CX8200) |
 | Keyboard / touchpad clicks | ✅ | ✅ |
 | Mouse cursor visible | ? | 🚧 cursor theme added, drawing under investigation |
 | Remote shell (`sdb`) | ✅ | ✅ over Wi-Fi |
@@ -118,12 +118,21 @@ that path crashes in Tizen's EGL platform code.
   `hwfix/halwifi/hal-backend-wifi.c` is a minimal backend (driver and firmware are
   already in the kernel, so start/stop just return success).
 
-### 6. Settings → Volume hangs
-`pipewire` fails to start because the emulator audio HAL
-(`libhal-backend-audio.so`) calls `pow()` without linking libm.
-**Fix:** `Environment=LD_PRELOAD=libm.so.6` drop-in. Also the Conexant codec
-boots with Master at 0 %; a stored `asound.state` fixes that (udev already runs
-`alsactl restore`).
+### 6. No sound / Settings → Volume hangs
+Three separate problems:
+- `pipewire` fails to start because the emulator audio HAL
+  (`libhal-backend-audio.so`) calls `pow()` without linking libm. This also hangs
+  the Volume page. **Fix:** `Environment=LD_PRELOAD=libm.so.6` drop-in.
+- The kernel only has the generic HDA codec parser. HP's CX8200 needs
+  `snd_hda_codec_conexant` (its fixup switches the speaker amp), so the custom
+  kernel enables Conexant/Realtek/HDMI codecs. Master also boots at 0 %; a stored
+  `asound.state` fixes that (udev runs `alsactl restore`).
+- In `/hal/etc/multimedia/audio.conf` the speaker sink runs in IRQ/fd mode and
+  relies on ALSA auto-start, which never triggers on this HAL (the PCM stays in
+  PREPARED with half a buffer queued). **Fix:** `api.tizen.timer = 10` and
+  `api.tizen.buffering-msec = 40`, so the sink calls `audio_hal_start` itself.
+
+Test with `altonegen` (OpenAL → pipewire). `pw-play` is not a good test here.
 
 ### 7. CPU shows as "Emulator", resolution 1280×720
 Same HAL `model-config.xml`: `platform.processor`, `model_name`, `manufacturer`,
