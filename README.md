@@ -22,7 +22,7 @@ bare metal with GPU acceleration, Wi-Fi and sound.
 | Mouse cursor visible | ? | 🚧 cursor theme added, drawing under investigation |
 | Remote shell (`sdb`) | ✅ | ✅ over Wi-Fi |
 | Model / CPU name / resolution | – | ✅ shown correctly |
-| YouTube (web app) | – | 🚧 planned |
+| YouTube (web app) | – | ✅ youtube.com in Tizen web runtime |
 
 ## Quick start: QEMU
 
@@ -213,3 +213,25 @@ downloaded from download.tizen.org under their respective licenses. Mesa (MIT),
 Linux (GPL-2.0), linux-firmware (various, redistributable), Adwaita cursors
 (CC-BY-SA). The scripts and small sources in this repo are written for this
 project.
+
+## Apps: YouTube web app
+
+`apps/youtube` is a minimal Tizen web app that opens youtube.com in Tizen's
+web runtime (Chromium 130). Notes:
+
+- Tizen only installs signed packages. Hand-rolled signing with the SDK's bundled
+  test CAs fails on current images: the old public distributor certificate
+  expired in 2022. Use Tizen Studio's CLI, which creates a proper author
+  certificate and ships a current distributor certificate:
+  ```sh
+  ./web-cli_Tizen_Studio_6.1_ubuntu-64.bin --accept-license ~/tizen-studio
+  tizen certificate -a myauthor -p <pw> -n "<name>" -f myauthor
+  tizen security-profiles add -n myprofile -a ~/tizen-studio-data/keystore/author/myauthor.p12 -p <pw>
+  tizen cli-config "profiles.path=$HOME/tizen-studio-data/profile/profiles.xml"
+  tizen package -t wgt -s myprofile -- apps/youtube
+  sdb push apps/youtube/YouTube.wgt /tmp/ && sdb shell pkgcmd -i -t wgt -p /tmp/YouTube.wgt
+  ```
+- The default CSP for web apps blocks inline `<script>`/`<style>`; keep them in files.
+- `youtube.com/tv` refuses non-TV devices, so the app uses the regular site.
+- Official Samsung TV apps can't be installed: they come from Samsung's store,
+  are signed with Samsung's certificates and tied to Samsung TV firmware.

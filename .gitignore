@@ -28,3 +28,4 @@ run/*.qcow2
 run/*.img
 run/*.log
 run/ft_*
+*.wgt
