@@ -1,0 +1,49 @@
+--- /tmp/claude-1000/-home-jey/4ea3ee3f-5247-4d4a-900d-c72225ce0d94/scratchpad/e_pointer.c.orig	2026-12-08 21:07:54.451190104 +0100
++++ src/bin/windowmgr/e_pointer.c	2026-12-08 21:11:34.984612394 +0100
+@@ -1668,12 +1668,26 @@
+    E_SAFETY_ON_NULL_RETURN_VAL(buffer_data, false);
+    E_SAFETY_ON_TRUE_RETURN_VAL(width == 0 || height == 0, false);
+ 
+-   new_surface = tbm_surface_create(width, height, TBM_FORMAT_ARGB8888);
++   /* Declare CPU writes so GBM-backed TBM allocates a linear buffer: the
++    * default allocation may be GPU-tiled, and the scene renderer samples it
++    * as linear, which garbles the cursor. */
++   tbm_surface_alloc_info_s alloc_info = {0};
++   alloc_info.width = width;
++   alloc_info.height = height;
++   alloc_info.format = TBM_FORMAT_ARGB8888;
++   alloc_info.usage = TBM_SURFACE_USAGE_CPU_WRITE_OFTEN | TBM_SURFACE_USAGE_CPU_READ_RARELY |
++                      TBM_SURFACE_USAGE_GPU_TEXTURE;
++   new_surface = NULL;
++   if (tbm_surface_internal_alloc(&alloc_info, &new_surface) != TBM_ERROR_NONE || !new_surface)
++     new_surface = tbm_surface_create(width, height, TBM_FORMAT_ARGB8888);
+    E_SAFETY_ON_NULL_RETURN_VAL(new_surface, false);
+ 
+-   if (tbm_surface_get_info(new_surface, &info) != TBM_SURFACE_ERROR_NONE)
++   /* Map for CPU write: tbm_surface_get_info() only exposes a transient
++    * mapping, and on GBM-backed buffers (e.g. iris) writes through it are
++    * lost, leaving an invisible (fully transparent) cursor. */
++   if (tbm_surface_map(new_surface, TBM_SURF_OPTION_READ | TBM_SURF_OPTION_WRITE, &info) != TBM_SURFACE_ERROR_NONE)
+      {
+-        ERR("Failed to get tbm_surface info");
++        ERR("Failed to map tbm_surface");
+         tbm_surface_destroy(new_surface);
+         return false;
+      }
+@@ -1684,6 +1698,7 @@
+      {
+         ERR("Buffer size mismatch: need %u bytes, plane has %u bytes",
+             dst_row_stride * height, (uint32_t)info.planes[0].size);
++        tbm_surface_unmap(new_surface);
+         tbm_surface_destroy(new_surface);
+         return false;
+      }
+@@ -1702,6 +1717,8 @@
+           }
+      }
+ 
++   tbm_surface_unmap(new_surface);
++
+    /* _e_pointer_syscursor_set() takes its own references on the surface (and
+     * releases the previous queue surface), so drop the creation reference. */
+    _e_pointer_pending_cancel(ptr);

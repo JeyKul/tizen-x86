@@ -19,7 +19,7 @@ bare metal with GPU acceleration, Wi-Fi and sound.
 | Ethernet | ✅ virtio | ✅ r8169, USB r8152/ax88179/cdc |
 | Sound | – | ✅ pipewire, HDA (Conexant CX8200) |
 | Keyboard / touchpad clicks | ✅ | ✅ |
-| Mouse cursor visible | ? | 🚧 cursor theme added, drawing under investigation |
+| Mouse cursor visible | ? | ✅ patched Enlightenment + cursor theme |
 | Remote shell (`sdb`) | ✅ | ✅ over Wi-Fi |
 | Model / CPU name / resolution | – | ✅ shown correctly |
 | YouTube (web app) | – | ✅ YouTube TV interface (leanback) |
@@ -139,11 +139,24 @@ Same HAL `model-config.xml`: `platform.processor`, `model_name`, `manufacturer`,
 `screen.width/height`. Updated in the XML and in `/hal/etc/system_info_db`
 (`system_info_init_db ... -o /hal/etc/system_info_db`).
 
-### 8. No mouse cursor (in progress)
-`/usr/share/icons/default` contains no cursors at all. Enlightenment's own
-cursor manager (`use_cursor_shape` in `e.json`) loads an Xcursor theme from there.
-With an Xcursor theme installed it reports the cursor as set, but it is not
-visible yet.
+### 8. No mouse cursor
+- `/usr/share/icons/default` contains no cursors at all. Enlightenment's own
+  cursor manager (`use_cursor_shape` in `e.json`) loads an Xcursor theme from
+  there, so one is installed (Adwaita).
+- Enlightenment's system cursor (`e_pointer_update_cursor_surface`) had two bugs
+  that only show on real GPUs (`hwfix/e20-cursor-map.patch`):
+  - it copied the pixels through `tbm_surface_get_info()`, which only gives a
+    transient mapping; on GBM/iris buffers the writes are lost (invisible cursor).
+    Fixed with `tbm_surface_map(..., WRITE)`/`tbm_surface_unmap()`;
+  - `tbm_surface_create()` lets GBM pick a tiled layout, but the scene renderer
+    samples it as linear (garbled cursor). Fixed by allocating with
+    `tbm_surface_internal_alloc()` and a CPU-write usage, which the GBM backend
+    turns into `GBM_BO_USE_LINEAR`.
+- Build: install the spec's BuildRequires into the sysroot (`build/mkroot-e20.sh`),
+  copy the patched source to `build/sysroot/e20-src` and run `build/build-e20.sh`
+  via `podman run --rootfs build/sysroot`; strip the result to `hwdbg/enlightenment`.
+
+Note: restarting `display-manager` makes Tizen reboot the whole system.
 
 ## Building Mesa with iris
 

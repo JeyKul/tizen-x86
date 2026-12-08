@@ -29,3 +29,5 @@ run/*.img
 run/*.log
 run/ft_*
 *.wgt
+hwdbg/enlightenment
+build/e20-deps.txt

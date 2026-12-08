@@ -69,4 +69,16 @@ if missing /usr/share/wrt/app/src/.tzx86-ua; then
 	e2fsck -fy "$P" >/dev/null 2>&1 || [ $? -le 1 ]
 	{ put /usr/share/wrt/app/src runtime.js wrt-runtime.js 644; printf 'write /dev/null /usr/share/wrt/app/src/.tzx86-ua\n'; } | dbg
 fi
+# cursor theme (the image ships an empty /usr/share/icons/default) + patched enlightenment (hwfix/e20-cursor-map.patch)
+if [ -f cursors-adwaita.tgz ] && missing /usr/share/icons/default/cursors/left_ptr; then
+	t=$(mktemp -d); tar xzf cursors-adwaita.tgz -C "$t"
+	{ printf 'mkdir /usr/share/icons/default/cursors\n'
+	  for f in "$t"/cursors/*; do printf 'write %s /usr/share/icons/default/cursors/%s\n' "$(readlink -f "$f")" "$(basename "$f")"; done; } | dbg
+	rm -rf "$t"
+fi
+if [ -f enlightenment ] && missing /usr/bin/.tzx86-e20; then
+	printf 'rm /usr/bin/enlightenment\n' | dbg 2>/dev/null || true
+	e2fsck -fy "$P" >/dev/null 2>&1 || [ $? -le 1 ]
+	{ put /usr/bin enlightenment enlightenment 550; printf 'write /dev/null /usr/bin/.tzx86-e20\n'; } | dbg
+fi
 e2fsck -fn "$P" | tail -1
