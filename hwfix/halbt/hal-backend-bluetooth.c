@@ -1,23 +1,20 @@
 /*
  * Minimal Bluetooth HAL backend for PCs: the controller is a USB device handled
- * by btusb (firmware loaded by the kernel), so "start" only has to make sure
- * bluetoothd is running; bluetooth-frwk talks to it over D-Bus.
+ * by btusb (firmware loaded by the kernel), so there is nothing to power up or
+ * attach. bt-core starts/stops bluetoothd (bluez-start.service) itself after
+ * calling start(); it runs unprivileged, so the backend must not try to.
  */
 #include <errno.h>
-#include <stdlib.h>
 #include <hal/hal-common-interface.h>
 #include <hal/hal-bluetooth-interface-1.h>
 
 static int pc_bt_start(void)
 {
-	int rc = system("/usr/bin/systemctl start bluez-start.service");
-
-	return rc == 0 ? 0 : -EIO;
+	return 0;
 }
 
 static int pc_bt_stop(void)
 {
-	/* keep bluetoothd running; adapter power is managed through BlueZ */
 	return 0;
 }
 

@@ -84,4 +84,11 @@ fi
 # Bluetooth HAL backend (bluetooth-frwk needs one; btusb comes with the mainline kernel)
 missing /hal/lib64/libhal-backend-bluetooth.so &&
 	put /hal/lib64 libhal-backend-bluetooth.so libhal-backend-bluetooth.so 755 | dbg
+# Bluetooth: bt-service unit + D-Bus activation live in bluetooth-frwk-profile_common, which the
+# emulator image lacks (Settings calls org.projectx.bt, which then doesn't exist)
+missing /usr/lib/systemd/system/bluetooth-frwk.service && {
+	put /usr/lib/systemd/system bluetooth-frwk.service bluetooth-frwk.service 644
+	put /usr/share/dbus-1/system-services org.projectx.bt.service org.projectx.bt.service 644
+	printf 'symlink /etc/systemd/system/multi-user.target.wants/bluetooth-frwk.service /usr/lib/systemd/system/bluetooth-frwk.service\n'
+} | dbg
 e2fsck -fn "$P" | tail -1

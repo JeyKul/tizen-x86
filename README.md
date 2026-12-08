@@ -21,7 +21,7 @@ bare metal with GPU acceleration, Wi-Fi and sound.
 | Keyboard / touchpad clicks | ✅ | ✅ |
 | Mouse cursor visible | ? | ✅ patched Enlightenment + cursor theme |
 | Remote shell (`sdb`) | ✅ | ✅ over Wi-Fi |
-| Bluetooth | – | 🚧 btusb + Intel fw OK, Tizen stack via HAL backend |
+| Bluetooth | – | ✅ mainline kernel (btusb/btintel), Tizen stack |
 | Mainline kernel (7.3.5, Arch config) | ✅ | ✅ modules + linux-firmware |
 | Model / CPU name / resolution | – | ✅ shown correctly |
 | YouTube (web app) | – | ✅ YouTube TV interface (leanback) |
@@ -182,9 +182,13 @@ Smack label `_`**. Files unpacked from an `sdb shell` get `User::Shell`, and the
 relabels with `chsmack -r -a _`. Arch's default hostname is overridden with
 `systemd.hostname=localhost`.
 
-Bluetooth: `btusb`/`btintel` load with the mainline kernel; Tizen's
-bluetooth-frwk needs a Bluetooth HAL backend (`hwfix/halbt`, starts
-`bluez-start.service`) and `network.bluetooth=true` in the HAL model config.
+Bluetooth: `btusb`/`btintel` load with the mainline kernel. On the Tizen side:
+- `network.bluetooth=true` in the HAL model config (it is `false` there, like Wi-Fi);
+- a Bluetooth HAL backend (`hwfix/halbt`). `start()` just returns success:
+  bt-core starts/stops `bluez-start.service` itself and runs unprivileged;
+- `bluetooth-frwk.service` + `org.projectx.bt.service` (D-Bus activation of
+  `bt-service`). They come from the `bluetooth-frwk-profile_common` subpackage,
+  which the emulator image doesn't include, so Settings could not switch BT on.
 
 ## Building Mesa with iris
 

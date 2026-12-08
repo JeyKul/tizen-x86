@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.projectx.bt
+Exec=/bin/false
+SystemdService=bluetooth-frwk.service
