@@ -8,6 +8,8 @@
     <access origin="*" subdomains="true"/>
     <tizen:allow-navigation>*</tizen:allow-navigation>
     <tizen:privilege name="http://tizen.org/privilege/internet"/>
+    <!-- the app CSP also applies to youtube.com, which relies on inline scripts -->
+    <tizen:content-security-policy>default-src * data: blob: 'unsafe-inline' 'unsafe-eval'; script-src * data: blob: 'unsafe-inline' 'unsafe-eval'; style-src * 'unsafe-inline'; img-src * data: blob:; media-src * data: blob:</tizen:content-security-policy>
     <tizen:setting screen-orientation="landscape" background-support="disable" hwkey-event="enable"/>
     <tizen:profile name="common"/>
 </widget>

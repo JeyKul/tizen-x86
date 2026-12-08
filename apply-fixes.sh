@@ -61,4 +61,12 @@ if missing /hal/etc/multimedia/.hw-audio; then
 	e2fsck -fy "$P" >/dev/null 2>&1 || [ $? -le 1 ]
 	{ put /hal/etc/multimedia audio.conf hal-audio.conf 644; printf 'write /dev/null /hal/etc/multimedia/.hw-audio\n'; } | dbg
 fi
+# web runtime: per-URL user agent overrides (/etc/wrt-ua-overrides.json), used for youtube.com/tv
+missing /etc/wrt-ua-overrides.json &&
+	put /etc wrt-ua-overrides.json wrt-ua-overrides.json 644 | dbg
+if missing /usr/share/wrt/app/src/.tzx86-ua; then
+	printf 'rm /usr/share/wrt/app/src/runtime.js\n' | dbg 2>/dev/null || true
+	e2fsck -fy "$P" >/dev/null 2>&1 || [ $? -le 1 ]
+	{ put /usr/share/wrt/app/src runtime.js wrt-runtime.js 644; printf 'write /dev/null /usr/share/wrt/app/src/.tzx86-ua\n'; } | dbg
+fi
 e2fsck -fn "$P" | tail -1

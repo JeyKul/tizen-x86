@@ -1,3 +1,3 @@
 // Tizen web apps disallow inline scripts (default CSP), so the redirect lives here.
-// youtube.com/tv only serves recognised TV devices; the regular site works in Chromium.
-location.replace("https://www.youtube.com/");
+// The TV user agent for youtube.com/tv comes from /etc/wrt-ua-overrides.json (runtime patch).
+location.replace("https://www.youtube.com/tv");

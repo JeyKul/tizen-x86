@@ -22,7 +22,7 @@ bare metal with GPU acceleration, Wi-Fi and sound.
 | Mouse cursor visible | ? | 🚧 cursor theme added, drawing under investigation |
 | Remote shell (`sdb`) | ✅ | ✅ over Wi-Fi |
 | Model / CPU name / resolution | – | ✅ shown correctly |
-| YouTube (web app) | – | ✅ youtube.com in Tizen web runtime |
+| YouTube (web app) | – | ✅ YouTube TV interface (leanback) |
 
 ## Quick start: QEMU
 
@@ -232,6 +232,13 @@ web runtime (Chromium 130). Notes:
   sdb push apps/youtube/YouTube.wgt /tmp/ && sdb shell pkgcmd -i -t wgt -p /tmp/YouTube.wgt
   ```
 - The default CSP for web apps blocks inline `<script>`/`<style>`; keep them in files.
-- `youtube.com/tv` refuses non-TV devices, so the app uses the regular site.
+- The app's CSP also applies to remote pages; `config.xml` sets a permissive
+  `tizen:content-security-policy`, otherwise YouTube's inline scripts are blocked.
+- `youtube.com/tv` only serves TV devices. The `chromium-arguments` metadata
+  does not change the UA, so `hwfix/wrt/runtime.js` patches the Electron-based
+  web runtime (`/usr/share/wrt/app/src/runtime.js`): on navigation to a URL listed
+  in `/etc/wrt-ua-overrides.json` it reloads with that user agent via
+  `loadURL(url, {userAgent})`. The shipped config maps `youtube.com/tv` to a
+  Cobalt UA, which gets the TV interface (controlled with arrow keys/Enter).
 - Official Samsung TV apps can't be installed: they come from Samsung's store,
   are signed with Samsung's certificates and tied to Samsung TV firmware.

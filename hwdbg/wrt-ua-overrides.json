@@ -1,0 +1,6 @@
+[
+  {
+    "match": "^https://(www\\.)?youtube\\.com/tv",
+    "ua": "Mozilla/5.0 (Linux; Android 12) Cobalt/22.2.3-gold (PS4)"
+  }
+]
