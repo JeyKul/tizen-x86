@@ -263,6 +263,10 @@ Without IPv4 a link-local IPv6 relay works:
 - `CONFIG_EXTRA_FIRMWARE` is needed because the drivers are built in and probe
   before the rootfs is mounted.
 
+## Status
+
+See [STATUS.md](STATUS.md) for the current state and next steps.
+
 ## Repo layout
 
 | Path | What |
