@@ -1,0 +1,12 @@
+[Unit]
+Description=Launcher helper for guest Firefox kiosk apps (localhost:8765)
+After=display-manager.service
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/kiosk/kiosk-helper.py
+Restart=on-failure
+# restarting the helper must not take a running kiosk Firefox down with it
+KillMode=process
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,4 @@
+html, body { margin: 0; height: 100%; background: #0f0f0f; color: #f1f1f1; font-family: sans-serif; }
+body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; }
+img { width: 160px; }
+p { font-size: 28px; }
