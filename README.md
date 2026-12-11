@@ -120,6 +120,16 @@ that path crashes in Tizen's EGL platform code.
   `hwfix/halwifi/hal-backend-wifi.c` is a minimal backend (driver and firmware are
   already in the kernel, so start/stop just return success).
 
+### Battery low warning on every boot
+The battery HAL backend (`hal-backend-device-emulator`) reads the emulator's
+virtual battery (`/sys/class/power_supply/battery`, `/sys/devices/platform/jack`),
+which doesn't exist on real hardware, so deviced got no capacity (`-19`) and
+warned "battery low". `hwfix/halbattery/hal-backend-battery.c` replaces
+`/hal/lib64/libhal-backend-device-battery.so`: it reports the first
+power_supply of type `Battery` (BAT0) and the `Mains` supply (AC), updated by
+udev power_supply events plus a 30 s poll. Built in the sysroot with
+`hal-api-device-devel`: `gcc -shared -fPIC $(pkg-config --cflags --libs glib-2.0 libudev)`.
+
 ### 6. No sound / Settings → Volume hangs
 Three separate problems:
 - `pipewire` fails to start because the emulator audio HAL
