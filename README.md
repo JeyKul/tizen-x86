@@ -209,11 +209,30 @@ Findings so far:
   `User*` labels receive it (`smack_file_receive`), so the launcher switches
   to the `User` label before exec.
 - Firefox runs in kiosk mode and plays YouTube (keyboard works).
-- VA-API works in the guest (iHD), but Mesa falls back to llvmpipe on Tizen's
-  Wayland: libds implements `zwp_linux_dmabuf_v1` only up to v3 (no default
-  feedback / main device) and there is no `wl_drm`, so Firefox disables
-  hardware decoding. `guest/user.js` disables AV1 (no HW decoder on Kaby Lake).
-- Pointer input does not reach Firefox yet.
+- Firefox renders on the GPU (Mesa iris in the guest, WebRender). That needed
+  three compositor fixes, all built in the Tizen sysroot:
+  - **libds `zwp_linux_dmabuf_v1` v4** (`hwfix/libds-dmabuf.patch`, built with
+    `build/build-libds.sh`): libds only had v3, so guest Mesa got no main
+    device and fell back to llvmpipe. v4 adds default/surface feedback with a
+    format table and `main_device` = `/dev/dri/renderD128`. The protocol XML is
+    vendored (the sysroot has wayland-protocols 1.18). The format table is an
+    `shm_open` file like the keymap: a memfd carries the compositor's Smack
+    label `System`, which `User` clients may not receive.
+  - **libds renderer imports dmabuf buffers**: the GLES renderer could only
+    texture tbm and shm buffers, so `linux-dmabuf` buffers drew nothing (black
+    window, cursor trails). It now creates the EGLImage with
+    `EGL_EXT_image_dma_buf_import`.
+  - **Pointer input** (`hwfix/e20-pointer-input.patch`): `wl_seat` is
+    advertised as v7 but `wl_pointer.frame` was never sent, and GTK (seat v5+)
+    waits for it. Also, an empty input region (Firefox's render subsurface) was
+    never forwarded to the input thread, because the empty region equalled the
+    initial one and subsurfaces are never "first mapped": the subsurface took
+    pointer focus and GTK dropped every click.
+- `toolkit.startup.max_resumed_crashes = -1` in `guest/user.js`: killing
+  Firefox from sdb otherwise brings up the Troubleshoot Mode dialog.
+- Don't debug with `WAYLAND_DEBUG=1`: it slows Firefox enough that its window
+  does not map. `winfo -protocol_trace <file>` on the compositor side works.
+- `guest/user.js` disables AV1 (no HW decoder on Kaby Lake).
 - `sdb push` occasionally corrupts large files although it reports success:
   push in chunks and compare checksums.
 

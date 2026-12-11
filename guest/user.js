@@ -11,3 +11,5 @@ user_pref("media.gmp-widevinecdm.visible", true);
 user_pref("media.gmp-widevinecdm.enabled", true);
 user_pref("browser.shell.checkDefaultBrowser", false);
 user_pref("browser.aboutwelcome.enabled", false);
+// sdb restarts kill Firefox; never ask for Troubleshoot Mode on the next start
+user_pref("toolkit.startup.max_resumed_crashes", -1);

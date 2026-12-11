@@ -1,0 +1,84 @@
+--- a/src/bin/server/e_seat.c	2026-12-07 12:35:29.000000000 +0100
++++ b/src/bin/server/e_seat.c	2026-12-11 18:41:11.843934956 +0100
+@@ -1291,6 +1291,15 @@
+    return seat->touch.resources;
+ }
+ 
++/* wl_seat is advertised as v7: from v5 on clients (GTK) collect pointer
++ * events until wl_pointer.frame, so every event has to be followed by one */
++static void
++_e_seat_pointer_frame(struct wl_resource *res)
++{
++   if (wl_resource_get_version(res) >= WL_POINTER_FRAME_SINCE_VERSION)
++     wl_pointer_send_frame(res);
++}
++
+ EINTERN void
+ e_seat_pointer_send_motion(E_Seat *seat, struct wl_client *wc,
+                            int x, int y, uint32_t timestamp)
+@@ -1312,6 +1321,7 @@
+         if (!e_seat_pointer_check(res)) continue;
+ 
+         wl_pointer_send_motion(res, timestamp, fx, fy);
++        _e_seat_pointer_frame(res);
+      }
+    return;
+ }
+@@ -1349,6 +1359,7 @@
+         TRACE_INPUT_BEGIN(e_seat_pointer_send_enter);
+         ELOGF("Mouse", "Enter (x:%d, y:%d)", NULL, x, y);
+         wl_pointer_send_enter(res, serial, surface, fx, fy);
++        _e_seat_pointer_frame(res);
+         TRACE_INPUT_END();
+ 
+         if (ec)
+@@ -1386,6 +1397,7 @@
+         TRACE_INPUT_BEGIN(e_seat_pointer_send_leave);
+         ELOGF("Mouse", "Leave", NULL);
+         wl_pointer_send_leave(res, serial, surface);
++        _e_seat_pointer_frame(res);
+         TRACE_INPUT_END();
+         leave = true;
+      }
+@@ -1471,6 +1483,7 @@
+         ELOGF("Mouse", "Button %s (btn: %d, time: %d)", NULL, (state ? "Down" : "Up"), button, timestamp);
+         wl_pointer_send_button(res, serial, timestamp,
+                                button, state);
++        _e_seat_pointer_frame(res);
+         TRACE_INPUT_END();
+      }
+    return;
+@@ -1494,6 +1507,7 @@
+         if (!e_seat_pointer_check(res)) continue;
+ 
+         wl_pointer_send_axis(res, timestamp, axis, dir);
++        _e_seat_pointer_frame(res);
+      }
+    return;
+ }
+--- a/src/bin/core/e_client.c	2026-12-07 12:35:29.000000000 +0100
++++ b/src/bin/core/e_client.c	2026-12-11 19:40:52.349249694 +0100
+@@ -5281,14 +5281,21 @@
+    int nrects, i, x = -1, y = -1, w = 1, h = 1;
+    int vcw, vch;
+ 
+-   if (!ec->first_mapped)
++   /* an empty region needs no geometry: forward it even before the first
++    * map (subsurface clients may never be marked first_mapped) */
++   if (!ec->first_mapped && pixman_region32_not_empty(region))
+      return;
+ 
+    e_view_client_geometry_get(e_client_view_get(ec), NULL, NULL, &vcw, &vch);
+ 
+    pixman_region32_init(&new_region);
+    pixman_region32_intersect_rect(&new_region, region, 0, 0, vcw, vch);
+-   if (pixman_region32_equal(&ec->input_region, &new_region))
++   /* ec->input_region starts out empty, so an empty region (a surface that
++    * wants no input, e.g. a client's render subsurface) would never be
++    * forwarded and the input thread would treat the whole surface as
++    * input area: always forward empty regions */
++   if (pixman_region32_equal(&ec->input_region, &new_region) &&
++       pixman_region32_not_empty(&new_region))
+      goto end;
+    pixman_region32_copy(&ec->input_region, &new_region);
+ 
