@@ -31,6 +31,8 @@ APPS = {
     # the trailing slash matters for Jellyfin behind a /jellyfin/ base URL
     "jellyfin": {"url": "https://jey.kulovac.de/jellyfin/",
                  "launcher": "KioskJelly.jellyfin"},
+    # diagnostics, no launcher icon: curl 127.0.0.1:8765/launch/drminfo
+    "drminfo": {"url": "https://tools.axinom.com/capabilities/drminfo"},
 }
 
 lock = threading.Lock()
