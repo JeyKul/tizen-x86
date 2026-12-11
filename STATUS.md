@@ -59,6 +59,11 @@ popup crash fixed in libds, no auto-iconify of guest windows in E20.
 Deployed live: also `/usr/lib64/libds-xdg-shell-v6.so.0.1.36` (`.orig`),
 `/opt/kiosk/*`, `kiosk-helper.service`, apps KioskYouTV/KioskJelly.
 
+Battery: real BAT0/AC via `hwfix/halbattery` (deployed to
+`/hal/lib64/libhal-backend-device-battery.so`, emulator one kept as `.emul`);
+user still to confirm the boot "battery low" popup is gone.
+DRM: Widevine L3 works (Axinom drminfo), L1 not possible.
+
 Open problems:
 1. Widevine/Netflix/Prime: add apps with their own profiles, check the CDM
    download and DRM playback.
