@@ -13,3 +13,9 @@ user_pref("browser.shell.checkDefaultBrowser", false);
 user_pref("browser.aboutwelcome.enabled", false);
 // sdb restarts kill Firefox; never ask for Troubleshoot Mode on the next start
 user_pref("toolkit.startup.max_resumed_crashes", -1);
+// dark theme: no white flash before a page's first paint (TV apps are dark)
+user_pref("ui.systemUsesDarkTheme", 1);
+user_pref("browser.theme.content-theme", 0);
+user_pref("browser.theme.toolbar-theme", 0);
+// dark default page background: no white frame before a TV app has painted
+user_pref("browser.display.background_color", "#0f0f0f");

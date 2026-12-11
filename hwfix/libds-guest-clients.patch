@@ -1073,3 +1073,105 @@
      } else if (ds_buffer_begin_data_ptr_access(buffer,
              DS_BUFFER_DATA_PTR_ACCESS_READ, &data, &format, &stride)) {
          struct ds_texture *tex = gles_texture_from_pixels(ds_renderer,
+--- a/src/xdg_shell_v6/xdg_popup_v6.c	2026-12-07 09:25:40.000000000 +0100
++++ b/src/xdg_shell_v6/xdg_popup_v6.c	2026-12-11 20:15:18.286868649 +0100
+@@ -13,7 +13,7 @@
+     if (!popup)
+         return;
+ 
+-    zxdg_popup_v6_send_popup_done(popup->resource);
++    /* the client destroyed it: no popup_done on a dead object */
+     destroy_xdg_surface_v6_role(popup->base);
+ }
+ 
+@@ -85,7 +85,36 @@
+     wl_resource_set_implementation(popup->resource,
+             &xdg_popup_v6_impl, popup, xdg_popup_v6_handle_resource_destroy);
+ 
+-    // TODO get geometry from positioner
++    /* geometry relative to the parent from the positioner (v6 anchor and
++     * gravity are bit masks); no constraint adjustment */
++    {
++        struct ds_box *a = &positioner->anchor_rect;
++        int32_t x = a->x + a->width / 2, y = a->y + a->height / 2;
++        int32_t w = positioner->size.width, h = positioner->size.height;
++
++        if (positioner->anchor & ZXDG_POSITIONER_V6_ANCHOR_LEFT)
++            x = a->x;
++        else if (positioner->anchor & ZXDG_POSITIONER_V6_ANCHOR_RIGHT)
++            x = a->x + a->width;
++        if (positioner->anchor & ZXDG_POSITIONER_V6_ANCHOR_TOP)
++            y = a->y;
++        else if (positioner->anchor & ZXDG_POSITIONER_V6_ANCHOR_BOTTOM)
++            y = a->y + a->height;
++
++        if (positioner->gravity & ZXDG_POSITIONER_V6_GRAVITY_LEFT)
++            x -= w;
++        else if (!(positioner->gravity & ZXDG_POSITIONER_V6_GRAVITY_RIGHT))
++            x -= w / 2;
++        if (positioner->gravity & ZXDG_POSITIONER_V6_GRAVITY_TOP)
++            y -= h;
++        else if (!(positioner->gravity & ZXDG_POSITIONER_V6_GRAVITY_BOTTOM))
++            y -= h / 2;
++
++        popup->geometry.x = x + positioner->offset.x;
++        popup->geometry.y = y + positioner->offset.y;
++        popup->geometry.width = w;
++        popup->geometry.height = h;
++    }
+ 
+     ds_inf("Created ds_xdg_popup_v6(%p) with surface(%p), parent(%p)",
+             popup, surface->ds_surface, parent->ds_surface);
+@@ -100,6 +129,7 @@
+ 
+     ds_inf("Destroy ds_xdg_popup_v6(%p)", popup);
+ 
++    /* base->popups holds the popups whose parent is this popup */
+     wl_list_for_each_safe(child, child_tmp, &popup->base->popups, link) {
+         zxdg_popup_v6_send_popup_done(child->resource);
+         destroy_xdg_surface_v6_role(child->base);
+--- a/src/xdg_shell_v6/xdg_shell_v6.c	2026-12-07 09:25:40.000000000 +0100
++++ b/src/xdg_shell_v6/xdg_shell_v6.c	2026-12-11 20:07:39.438938479 +0100
+@@ -99,7 +99,12 @@
+ xdg_shell_v6_handle_create_positioner(struct wl_client *wl_client,
+         struct wl_resource *resource, uint32_t id)
+ {
+-    // TODO
++    struct ds_xdg_client_v6 *client;
++
++    /* without a resource the client's next request on it is an "invalid
++     * object" protocol error that disconnects it (Firefox popups) */
++    client = wl_resource_get_user_data(resource);
++    create_xdg_positioner_v6(client, id);
+ }
+ 
+ static void
+--- a/src/xdg_shell_v6/xdg_surface_v6.c	2026-12-07 09:25:40.000000000 +0100
++++ b/src/xdg_shell_v6/xdg_surface_v6.c	2026-12-11 20:15:28.714650526 +0100
+@@ -139,8 +139,11 @@
+ 
+     surface->configured = false;
+ 
++    /* child popups: dismiss them and tear down their role, which also
++     * clears child->popup (destroying only the popup left it dangling) */
+     wl_list_for_each_safe(popup, popup_tmp, &surface->popups, link) {
+-        destroy_xdg_popup_v6(popup);
++        zxdg_popup_v6_send_popup_done(popup->resource);
++        destroy_xdg_surface_v6_role(popup->base);
+     }
+ 
+     switch (surface->role) {
+@@ -397,8 +400,12 @@
+ 
+     parent = wl_resource_get_user_data(parent_resource);
+     surface->popup = create_xdg_popup_v6(surface, parent, positioner, id);
++    if (!surface->popup)
++        return;
+     surface->role = DS_XDG_SURFACE_V6_ROLE_POPUP;
+-    wl_list_insert(&surface->popups, &surface->popup->link);
++    /* a popup is listed with its parent (it was put on its own list, so
++     * destroying it dismissed itself again and again: popup_done flood) */
++    wl_list_insert(&parent->popups, &surface->popup->link);
+ 
+     wl_signal_emit(&surface->events.new_popup, surface->popup);
+ }

@@ -211,7 +211,7 @@ Findings so far:
 - Firefox runs in kiosk mode and plays YouTube (keyboard works).
 - Firefox renders on the GPU (Mesa iris in the guest, WebRender). That needed
   three compositor fixes, all built in the Tizen sysroot:
-  - **libds `zwp_linux_dmabuf_v1` v4** (`hwfix/libds-dmabuf.patch`, built with
+  - **libds `zwp_linux_dmabuf_v1` v4** (`hwfix/libds-guest-clients.patch`, built with
     `build/build-libds.sh`): libds only had v3, so guest Mesa got no main
     device and fell back to llvmpipe. v4 adds default/surface feedback with a
     format table and `main_device` = `/dev/dri/renderD128`. The protocol XML is
@@ -222,12 +222,23 @@ Findings so far:
     texture tbm and shm buffers, so `linux-dmabuf` buffers drew nothing (black
     window, cursor trails). It now creates the EGLImage with
     `EGL_EXT_image_dma_buf_import`.
-  - **Pointer input** (`hwfix/e20-pointer-input.patch`): `wl_seat` is
+  - **Pointer input** (`hwfix/e20-guest-clients.patch`): `wl_seat` is
     advertised as v7 but `wl_pointer.frame` was never sent, and GTK (seat v5+)
     waits for it. Also, an empty input region (Firefox's render subsurface) was
     never forwarded to the input thread, because the empty region equalled the
     initial one and subsurfaces are never "first mapped": the subsurface took
     pointer focus and GTK dropped every click.
+  - **xdg-shell v6 popups** (libds): `create_positioner` was a TODO, so the
+    first popup (menus, YouTube TV) got an "invalid object" error and
+    Firefox lost its connection. A popup was also put on its own popup list,
+    so destroying it sent `popup_done` to itself in a loop until Firefox
+    crashed. Popup geometry now comes from the positioner.
+  - **No auto-iconify for plain Wayland clients** (E20): E20 iconifies
+    covered windows and uniconifies them once visible again, but an iconified
+    window never counts as visible; clients without `tizen_policy` are never
+    told, so a covered Firefox stayed hidden for good.
+- Firefox audio: `pipewire-pulse` from the guest, connected to Tizen's
+  PipeWire (`PIPEWIRE_REMOTE=/run/pipewire/pipewire-0`).
 - `toolkit.startup.max_resumed_crashes = -1` in `guest/user.js`: killing
   Firefox from sdb otherwise brings up the Troubleshoot Mode dialog.
 - Don't debug with `WAYLAND_DEBUG=1`: it slows Firefox enough that its window
@@ -235,6 +246,37 @@ Findings so far:
 - `guest/user.js` disables AV1 (no HW decoder on Kaby Lake).
 - `sdb push` occasionally corrupts large files although it reports success:
   push in chunks and compare checksums.
+
+## Kiosk apps: home screen icons for guest Firefox
+
+`apps/yttv` (YouTube TV) and `apps/jellyfin` are tiny Tizen web apps. They
+ask `guest/kiosk-helper.py` (root service, `guest/kiosk-helper.service`,
+`127.0.0.1:8765`, fixed app list only) to start Firefox for them:
+
+- one Firefox profile per app (`~/.config/kiosk/<app>`, own cookies/logins,
+  own user agent: the Cobalt UA for youtube.com/tv), same Firefox install;
+- one kiosk app at a time, kept in memory: Home puts it behind the home
+  screen, tapping its icon again brings it back; another app closes it
+  (SIGTERM, Firefox saves logins) first;
+- no `--kiosk` (a fullscreen window covers Tizen's navigation bar): a
+  maximized window with the browser UI hidden by `userChrome.css`;
+- the launcher app stays open underneath Firefox (if it exits, Tizen raises
+  the home screen over Firefox). Raising Firefox means lowering the Tizen
+  windows above it: `winfo -basic_op_gen <win> activate` is only a request
+  that Tizen apps act on. `winfo -topvwins` prints only the low 32 bits of a
+  window id correctly; the high bits come from E20's heap address;
+- app switches run strictly in sequence (lower old launcher, close old
+  Firefox, end old launcher, raise new launcher, start new Firefox) and at
+  most every 5 s: closing windows makes E20/Tizen raise whatever is next,
+  and two live launchers once triggered each other in a loop.
+
+Signing: `tizen package -t wgt -s tizenx86 -- apps/<app>`; Tizen package ids
+are exactly 10 alphanumeric characters. Install as `owner` from a file the
+installer can read (Smack label `*`): `su - owner -c "pkgcmd -i -t wgt -p <file>"`.
+
+`tools/screenrec start|stop|sheet` records the screen at 15 fps (ffmpeg from
+the guest, `kmsgrab` + VA-API). kmsgrab only sees the primary plane, so the
+script turns hardware composition off while recording (`winfo -hwc 0`).
 
 ## Building Mesa with iris
 

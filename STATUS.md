@@ -52,24 +52,20 @@ Done 2026-12-11 (see README "Guest apps"):
 - Pitfall: prefs set in user.js stay in prefs.js after removing them from
   user.js (a test `gfx.webrender.software` silently disabled VA-API).
 
+Done (later on 2026-12-11): Firefox audio (pipewire-pulse), home screen
+launchers (YouTube TV, Jellyfin) with one profile per app, app kept in
+memory across Home, clean app switching (verified with `tools/screenrec`),
+popup crash fixed in libds, no auto-iconify of guest windows in E20.
+Deployed live: also `/usr/lib64/libds-xdg-shell-v6.so.0.1.36` (`.orig`),
+`/opt/kiosk/*`, `kiosk-helper.service`, apps KioskYouTV/KioskJelly.
+
 Open problems:
-1. Firefox window sometimes opens at 1280x972 instead of fullscreen.
-2. Compositor ~50% CPU while video plays (continuous redraw, see below).
-3. **No audio** from Firefox: run `pipewire-pulse` in the guest against
-   Tizen's pipewire socket (`/run/pipewire/pipewire-0`), or ALSA.
-4. **Launcher app (next request):** home-screen icon that starts the guest
-   Firefox kiosk and closes it with the on-screen back/home buttons. Ideas:
-   - a native Tizen app (tpk, built in the sysroot, signed with Tizen Studio)
-     or a web app whose start page calls a small root helper service
-     (systemd unit / D-Bus-activated) that runs `setsid -f /opt/arch-run.sh firefox --kiosk <url>`;
-   - closing: the home/back bar sends hardware keys (XF86Back/XF86Home) via
-     tizen_keyrouter; Firefox won't handle them. Either have the launcher app
-     stay alive and kill Firefox when it gets back/home (app lifecycle
-     pause/terminate), or grab the keys with tizen_keyrouter in a helper.
-   - The guest window is not a Tizen app, so the task switcher and the
-     home button may not know about it; check how E20 treats a foreign
-     zxdg_shell_v6 client (policy/zone stacking) when the home screen is raised.
-5. Widevine/Netflix test (CDM download happens on first DRM playback).
+1. Widevine/Netflix/Prime: add apps with their own profiles, check the CDM
+   download and DRM playback.
+2. Remote/keys: Back from the navigation bar inside Firefox, TV remotes.
+3. Firefox's empty window shows dark gray for ~0.5 s on app start.
+4. Compositor ~50% CPU while video plays (continuous redraw, see below).
+5. Window is 1920x1079 (E20 gives maximized windows one pixel less).
 
 ## Other open items
 

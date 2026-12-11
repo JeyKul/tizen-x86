@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
+        id="http://github.com/JeyKul/tizen-x86/jellyfin" version="1.0.0" viewmodes="maximized">
+    <tizen:application id="KioskJelly.jellyfin" package="KioskJelly" required_version="6.0"/>
+    <content src="index.html"/>
+    <name>Jellyfin</name>
+    <icon src="icon.png"/>
+    <!-- only talks to the local kiosk helper (guest/kiosk-helper.py) -->
+    <access origin="http://127.0.0.1:8765" subdomains="false"/>
+    <tizen:privilege name="http://tizen.org/privilege/internet"/>
+    <tizen:content-security-policy>default-src 'self'; connect-src http://127.0.0.1:8765; style-src 'self'; script-src 'self'; img-src 'self'</tizen:content-security-policy>
+    <tizen:setting screen-orientation="landscape" background-support="disable" hwkey-event="enable"/>
+    <tizen:profile name="common"/>
+</widget>

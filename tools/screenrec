@@ -1,0 +1,37 @@
+#!/bin/sh
+# Record the Tizen PC's screen: ffmpeg from the Arch guest grabs the scanout
+# (kmsgrab, cursor included) and encodes on the GPU (VA-API, 960x540).
+# kmsgrab only sees the primary plane, so hardware composition (HWC: apps put
+# directly on overlay planes) is switched off while recording.
+#   tools/screenrec start [fps]       start recording in the background
+#   tools/screenrec stop <out.mp4>    stop, pull the video
+#   tools/screenrec sheet <in.mp4> <out.png> [every_n_frames]
+#                                     contact sheet with frame numbers
+set -eu
+T=$(dirname "$0")/tsdb
+case "${1:-}" in
+start)
+	fps=${2:-15}
+	"$T" shell "R=/opt/arch; for d in dev dev/pts dev/shm proc sys run tmp; do grep -q \" \$R/\$d \" /proc/mounts || mount --bind /\$d \$R/\$d; done;
+		pkill -x ffmpeg; rm -f /tmp/screenrec.mp4; winfo -hwc 0 >/dev/null;
+		setsid -f chroot \$R /usr/bin/ffmpeg -hide_banner -loglevel error -y -device /dev/dri/card1 \
+			-f kmsgrab -framerate $fps -i - \
+			-vf 'hwmap=derive_device=vaapi,scale_vaapi=w=960:h=540:format=nv12' \
+			-c:v h264_vaapi -qp 26 /tmp/screenrec.mp4 </dev/null >/tmp/screenrec.log 2>&1"
+	;;
+stop)
+	out=${2:?out.mp4}
+	# SIGINT lets ffmpeg finish the mp4
+	"$T" shell 'pkill -INT -x ffmpeg; for i in 1 2 3 4 5 6 7 8 9 10; do pgrep -x ffmpeg >/dev/null || break; sleep 0.5; done; winfo -hwc 1 >/dev/null; cat /tmp/screenrec.log'
+	"$T" pull /tmp/screenrec.mp4 "$out" >/dev/null
+	ffprobe -v error -show_entries stream=nb_frames,duration -of compact "$out"
+	;;
+sheet)
+	in=${2:?in.mp4}; out=${3:?out.png}; n=${4:-5}
+	ffmpeg -v error -y -i "$in" -vf "select=not(mod(n\,$n)),scale=480:-1,drawtext=text='%{n}':x=8:y=8:fontsize=28:fontcolor=yellow:box=1:boxcolor=black,tile=6x6" \
+		-frames:v 1 "$out"
+	;;
+*)
+	sed -n '2,8p' "$0"; exit 1
+	;;
+esac

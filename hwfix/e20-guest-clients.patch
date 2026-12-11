@@ -82,3 +82,17 @@
       goto end;
     pixman_region32_copy(&ec->input_region, &new_region);
  
+--- a/src/bin/windowmgr/e_policy_visibility.c	2026-12-07 12:35:29.000000000 +0100
++++ b/src/bin/windowmgr/e_policy_visibility.c	2026-12-11 20:36:32.752458757 +0100
+@@ -460,6 +460,11 @@
+ 
+    if (e_surface_try_from_ec(ec) && !e_client_mapped_get(ec)) return;
+ 
++   /* a plain Wayland client (no tizen_policy, e.g. guest Firefox) is never
++    * told it was iconified, and an iconified window never counts as visible
++    * again, so it would stay hidden for good once covered: don't iconify it */
++   if (!e_policy_wl_iconify_state_supported_get(ec)) return;
++
+    _e_policy_client_iconify_by_visibility(ec);
+ }
+ 

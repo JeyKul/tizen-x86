@@ -30,7 +30,7 @@ run/*.log
 run/ft_*
 *.wgt
 hwdbg/enlightenment
-hwdbg/libds.so*
+hwdbg/libds*.so*
 build/e20-deps.txt
 apps/*/signature*.xml
 apps/*/author-signature.xml
