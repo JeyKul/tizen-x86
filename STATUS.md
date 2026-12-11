@@ -1,4 +1,4 @@
-# Status / handover (2026-12-08)
+# Status / handover (2026-12-11)
 
 Live notes for picking the work up again. The README explains the fixes; this
 file is about where things stand and what comes next.
@@ -42,19 +42,19 @@ Done:
   VA-API forced, AV1 off, Widevine enabled.
 - Firefox runs fullscreen, plays YouTube, keyboard works.
 
+Done 2026-12-11 (see README "Guest apps"):
+- GPU rendering (guest Mesa iris, HW WebRender) via libds dmabuf v4 + dmabuf
+  texture import; mouse clicks via E20 pointer fixes.
+- **VA-API hardware decode works** (YouTube VP9: "VA-API FFmpeg init
+  successful", RDD process ~5% CPU).
+- Deployed live: `/usr/lib64/libds.so.0.1.36` (stock backup `.orig`),
+  `/usr/bin/enlightenment` (cursor-only build backed up as `.cursor`).
+- Pitfall: prefs set in user.js stay in prefs.js after removing them from
+  user.js (a test `gfx.webrender.software` silently disabled VA-API).
+
 Open problems:
-1. **No hardware decode.** VA-API works in the guest (`gfxtest vaapi`), but
-   guest Mesa falls back to llvmpipe on Tizen's Wayland, so Firefox disables HW
-   decoding ("Hw codec disabled by gfxVars"). Cause: libds implements
-   `zwp_linux_dmabuf_v1` only up to **v3** (no `get_default_feedback`, no
-   main device) and there is no `wl_drm`. Plan (option a, recommended):
-   add v4 feedback (format table + main_device = renderD128 dev_t + one
-   tranche) to libds, rebuild it in `build/sysroot` like Mesa/Enlightenment.
-   Option b: patch guest Mesa to open `/dev/dri/renderD128` when no device is
-   advertised.
-2. **Pointer clicks don't reach Firefox** (cursor visible, keyboard OK).
-   Firefox uses `zxdg_shell_v6`; check with `WAYLAND_DEBUG=1` whether
-   `wl_pointer.enter/button` events arrive at all.
+1. Firefox window sometimes opens at 1280x972 instead of fullscreen.
+2. Compositor ~50% CPU while video plays (continuous redraw, see below).
 3. **No audio** from Firefox: run `pipewire-pulse` in the guest against
    Tizen's pipewire socket (`/run/pipewire/pipewire-0`), or ALSA.
 4. **Launcher app (next request):** home-screen icon that starts the guest
@@ -74,7 +74,7 @@ Open problems:
 ## Other open items
 
 - Lag: compositor keeps the GPU ~40% busy at idle (continuous redraw).
-- Previous mainline boot froze once (cause unknown; journal rotated).
+- Laptop boots fail intermittently (xz decompression error, or a stall with D-Bus timeouts) although the disk checks clean and boots in QEMU: suspect RAM (memtest pending).
 - On-screen terminal.
 - `apply-fixes.sh` needs locally built binaries (`hwdbg/*.so`, `enlightenment`,
   Mesa) that are not in git; add a script that builds them.
